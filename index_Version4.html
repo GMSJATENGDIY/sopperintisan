@@ -1,0 +1,199 @@
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penampil Google Sheet</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            max-width: 1280px;
+            margin: auto;
+            padding: 1rem;
+        }
+        .sheet-container {
+            background-color: #fff;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            overflow-x: auto;
+            transition: all 0.3s ease-in-out;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        th {
+            background-color: #f9fafb;
+            font-weight: 600;
+            color: #4b5563;
+            text-transform: uppercase;
+        }
+        tr:hover {
+            background-color: #f1f5f9;
+        }
+        /* Tambahan: Menebalkan kolom pertama */
+        td:first-child {
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-blue-50 text-slate-800">
+
+    <div class="container min-h-screen flex flex-col items-center py-8">
+        <div class="w-full text-center mb-6">
+            <h1 class="text-3xl font-bold text-blue-900">SOP Perintisan</h1>
+        </div>
+        
+        <div class="w-full flex flex-col md:flex-row gap-6">
+            <!-- Sidebar Dropdown untuk navigasi -->
+            <div class="md:w-1/4 lg:w-1/5 bg-blue-100 p-4 rounded-lg shadow-md flex flex-col">
+                <label for="sheet-selector" class="mb-2 text-blue-900 font-semibold">Pilih Sheet:</label>
+                <select id="sheet-selector" class="p-2 border border-blue-300 rounded-md w-full focus:outline-none focus:ring-2 focus:ring-blue-600 bg-white">
+                    <!-- Opsi dropdown akan dimuat di sini oleh JavaScript -->
+                </select>
+            </div>
+            
+            <!-- Konten utama untuk menampilkan tabel -->
+            <div class="md:w-3/4 lg:w-4/5">
+                <div id="loading" class="text-blue-700 font-medium my-8 flex items-center justify-center">
+                    <svg class="animate-spin -ml-1 mr-3 h-8 w-8 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Memuat data dari Google Sheet...
+                </div>
+                
+                <div id="sheet-content" class="w-full">
+                    <!-- Konten tabel akan dimuat di sini oleh JavaScript -->
+                </div>
+
+                <div id="error-message" class="hidden text-red-500 font-bold my-8 text-center">
+                    Terjadi kesalahan saat memuat data. Mohon periksa URL Google Sheet atau pastikan sheet telah dipublikasikan untuk web.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Ganti ID Google Sheet di sini dengan ID dari URL yang baru.
+        const sheetId = '1U33Qg3IMN_pLBeIUXDbugZJD0_BTO5yF';
+        
+        // Catatan: Nama sheet dan GID harus dimasukkan secara manual.
+        // GID dapat ditemukan di URL saat Anda membuka setiap sheet.
+        const sheets = {
+            'KLASIFIKASI PERINTISAN': { gid: '568226472' },
+            'PIC PERINTISAN': { gid: '1933118381' },
+            'TAHAPAN PERINTISAN': { gid: '1186550295' },
+            'THRIVING CG': { gid: '662886521' },
+            'MATERI CGSM 1 TAHUN': { gid: '1186602434' },
+            'AGENDA 6 BULAN': { gid: '1763971035' },
+            'BUILDING MOMENTUM': { gid: '996497555' },
+            'GMS EXPERIENCE': { gid: '724250034' }
+        };
+        const loadingEl = document.getElementById('loading');
+        const sheetContentEl = document.getElementById('sheet-content');
+        const errorEl = document.getElementById('error-message');
+        const sheetSelector = document.getElementById('sheet-selector');
+
+        function showLoading() {
+            loadingEl.classList.remove('hidden');
+            sheetContentEl.innerHTML = '';
+            errorEl.classList.add('hidden');
+        }
+
+        function hideLoading() {
+            loadingEl.classList.add('hidden');
+        }
+
+        function showError() {
+            hideLoading();
+            errorEl.classList.remove('hidden');
+        }
+
+        async function fetchSheetData(gid) {
+            const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json&gid=${gid}`;
+            try {
+                const response = await fetch(url);
+                const text = await response.text();
+                
+                // Menghapus string yang tidak perlu dan mengurai JSON
+                const jsonText = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
+                const data = JSON.parse(jsonText);
+                return data;
+            } catch (error) {
+                console.error("Gagal memuat data:", error);
+                return null;
+            }
+        }
+
+        function renderTable(data) {
+            if (!data || !data.table) {
+                showError();
+                return;
+            }
+
+            const table = data.table;
+            const headers = table.cols.map(col => col.label || col.id);
+            const rows = table.rows;
+
+            let html = `<div class="sheet-container bg-white"><table class="w-full"><thead><tr>`;
+            headers.forEach(header => {
+                html += `<th class="px-4 py-2 bg-blue-200 text-blue-900">${header}</th>`;
+            });
+            html += `</tr></thead><tbody>`;
+            rows.forEach(row => {
+                html += `<tr>`;
+                row.c.forEach(cell => {
+                    const value = cell && cell.v !== null ? (cell.f || cell.v) : '';
+                    html += `<td class="border-b border-blue-200 px-4 py-2">${value}</td>`;
+                });
+                html += `</tr>`;
+            });
+            html += `</tbody></table></div>`;
+            sheetContentEl.innerHTML = html;
+        }
+
+        async function switchSheet(sheetName) {
+            showLoading();
+            const gid = sheets[sheetName].gid;
+            const data = await fetchSheetData(gid);
+            renderTable(data);
+            hideLoading();
+        }
+        
+        // Buat opsi-opsi dropdown
+        function createDropdownOptions() {
+            Object.keys(sheets).forEach(sheetName => {
+                const option = document.createElement('option');
+                option.value = sheetName;
+                option.textContent = sheetName;
+                sheetSelector.appendChild(option);
+            });
+        }
+        
+        // Tambahkan event listener untuk dropdown
+        sheetSelector.addEventListener('change', (event) => {
+            switchSheet(event.target.value);
+        });
+
+        // Pilihan sheet awal saat halaman dimuat
+        window.onload = function() {
+            createDropdownOptions();
+            const firstSheet = Object.keys(sheets)[0];
+            if (firstSheet) {
+                sheetSelector.value = firstSheet;
+                switchSheet(firstSheet);
+            }
+        }
+    </script>
+</body>
+</html>
